@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>11</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: radial-gradient(circle at top, rgba(140, 58, 255, 0.22), transparent 35%),
+                        radial-gradient(circle at 20% 80%, rgba(255, 110, 242, 0.12), transparent 24%),
+                        linear-gradient(135deg, #0b0020 0%, #05000a 45%, #100021 100%);
+            color: #d7c6ff;
+            margin: 0;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.08), transparent 20%),
+                              repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 16px),
+                              repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 16px);
+            opacity: 0.45;
+            z-index: 0;
+        }
+        #maze {
+            display: grid;
+            grid-template-columns: repeat(64, 15px);
+            grid-template-rows: repeat(64, 15px);
+            gap: 1px;
+            margin: 30px auto 0;
+            width: fit-content;
+            border: 2px solid rgba(166, 72, 255, 0.75);
+            box-shadow: 0 0 26px rgba(118, 40, 255, 0.2);
+            background: rgba(10, 0, 40, 0.6);
+            position: relative;
+            z-index: 1;
+        }
+        .cell {
+            width: 15px;
+            height: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.82);
+            text-shadow: 0 0 2px rgba(120, 80, 255, 0.6);
+        }
+        .wall {
+            background: linear-gradient(145deg, rgba(32, 1, 48, 0.92), rgba(58, 5, 82, 0.95));
+            box-shadow: inset 0 0 6px rgba(170, 80, 255, 0.22);
+        }
+        .empty {
+            background: radial-gradient(circle at 30% 30%, rgba(92, 18, 170, 0.12), transparent 26%),
+                        linear-gradient(180deg, rgba(2, 0, 12, 0.96), rgba(12, 0, 40, 0.95));
+        }
+        .exit {
+            background: radial-gradient(circle at 50% 50%, rgba(255, 107, 216, 0.95), rgba(255, 25, 166, 0.95) 45%, rgba(146, 20, 129, 0.95));
+            color: #111;
+            animation: glitch 0.4s infinite;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 8px rgba(255, 120, 200, 0.95);
+        }
+        @keyframes glitch {
+            0%, 100% { transform: translate(0); }
+            10% { transform: translate(-2px, 2px); }
+            20% { transform: translate(-2px, -2px); }
+            30% { transform: translate(2px, 2px); }
+            40% { transform: translate(2px, -2px); }
+            50% { transform: translate(-2px, 2px); }
+            60% { transform: translate(-2px, -2px); }
+            70% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            90% { transform: translate(-2px, 2px); }
+        }
+        .player {
+            background-color: #0f0;
+            color: #000;
+            border-radius: 50%;
+        }
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        /* 테마별 스타일 */
+        .theme-어두운-숲 .wall { background-color: #2d5016; }
+        .theme-어두운-숲 .empty { background-color: #0a0a0a; }
+        .theme-어두운-숲 .exit { background-color: #ff4500; color: #000; }
+
+        .theme-버려진-도시 .wall { background-color: #666; }
+        .theme-버려진-도시 .empty { background-color: #111; }
+        .theme-버려진-도시 .exit { background-color: #ff0; color: #000; }
+
+        .theme-무한한-사막 .wall { background-color: #daa520; }
+        .theme-무한한-사막 .empty { background-color: #f4a460; }
+        .theme-무한한-사막 .exit { background-color: #00f; color: #fff; }
+
+        .theme-괴이한-꿈 .wall {
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.22), rgba(176, 84, 255, 0.92) 42%, rgba(68, 19, 126, 0.92));
+            box-shadow: inset 0 0 14px rgba(208, 138, 255, 0.45), 0 0 12px rgba(148, 58, 232, 0.3);
+            border: 1px solid rgba(234, 122, 255, 0.18);
+            transform-origin: center;
+        }
+        .theme-괴이한-꿈 .wall.dream-wall {
+            color: #ffd6ff;
+            text-shadow: 0 0 3px rgba(255, 180, 255, 0.8);
+            font-size: 11px;
+        }
+        .theme-괴이한-꿈 .wall.dream-0 { transform: rotate(0deg) skewX(-14deg); }
+        .theme-괴이한-꿈 .wall.dream-1 { transform: rotate(12deg) skewY(10deg) scale(1.02); }
+        .theme-괴이한-꿈 .wall.dream-2 { transform: rotate(-12deg) skewX(8deg) scale(0.98); }
+        .theme-괴이한-꿈 .wall.dream-3 { transform: rotate(18deg) skewY(-12deg) scale(0.94); }
+        .theme-괴이한-꿈 .empty { background: radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.06), transparent 20%), #150b37; }
+        .theme-괴이한-꿈 .exit { background-color: #ff1493; color: #000; }
+
+        .visited {
+            color: #00ff00;
+            text-shadow: 0 0 5px #00ff00;
+        }
+
+        .sound-detected {
+            opacity: 0.7;
+            color: #ffff00;
+            text-shadow: 0 0 5px #ffff00;
+        }
+
+        .flash {
+            background: white !important;
+            color: black !important;
+        }
+
+        .direction-indicator {
+            color: #ff0000;
+            font-weight: bold;
+        }
+
+        .shard-glow {
+            text-shadow: 0 0 10px #ffff00;
+        }
+
+        .trap-detected {
+            color: #ff8800;
+        }
+
+        #probability-menu, #easter-egg-overlay .easter-panel, #mode-select-overlay .panel {
+            background: rgba(4, 0, 30, 0.96);
+            border: 1px solid rgba(175, 78, 255, 0.8);
+            box-shadow: 0 0 32px rgba(142, 43, 255, 0.3);
+            backdrop-filter: blur(12px);
+        }
+
+        #probability-menu label,
+        #mode-select-overlay label,
+        #easter-egg-overlay label {
+            color: #d0b8ff;
+        }
+
+        #probability-menu input,
+        #probability-menu select,
+        #easter-egg-overlay input,
+        #easter-egg-overlay select {
+            background: rgba(10, 0, 45, 0.9);
+            color: #d7c6ff;
+            border: 1px solid rgba(123, 58, 255, 0.6);
+        }
+
+        #easter-egg-overlay .easter-panel {
+            background: linear-gradient(180deg, rgba(15, 0, 40, 0.95), rgba(4, 0, 18, 0.98));
+        }
+
+        .theme-잊혀진-무덤 .wall { background-color: #8b4513; }
+        .theme-잊혀진-무덤 .empty { background-color: #2f4f4f; }
+        .theme-잊혀진-무덤 .exit { background-color: #dc143c; color: #fff; }
+
+        .theme-차원의-틈 .wall { background-color: #000080; box-shadow: 0 0 10px #00f; }
+        .theme-차원의-틈 .empty { background-color: #000; }
+        .theme-차원의-틈 .exit { background-color: #ffd700; color: #000; }
+
+        #status {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(15, 0, 30, 0.92);
+            color: #d7c6ff;
+            padding: 10px 14px;
+            border: 1px solid rgba(168, 90, 255, 0.8);
+            box-shadow: 0 0 24px rgba(112, 24, 188, 0.24);
+            font-family: 'Courier New', monospace;
+            z-index: 1100;
+            backdrop-filter: blur(8px);
+        }
+
+
+        #hint {
+            position: absolute;
+            top: 70px;
+            right: 10px;
+            width: 280px;
+            color: #ffa4f4;
+            font-size: 0.92rem;
+            font-family: 'Courier New', monospace;
+            text-align: right;
+            pointer-events: none;
+            z-index: 1100;
+            text-shadow: 0 0 10px rgba(255, 154, 244, 0.65);
+        }
+
+        #message-container {
+            position: absolute;
+            top: 70px;
+            right: 10px;
+            width: 280px;
+            z-index: 1100;
+        }
+
+        #messages {
+            color: #ffa4f4;
+            font-size: 0.92rem;
+            font-family: 'Courier New', monospace;
+            text-align: right;
+            text-shadow: 0 0 10px rgba(255, 154, 244, 0.65);
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        #message-history-btn {
+            background: rgba(166, 72, 255, 0.2);
+            border: 1px solid rgba(166, 72, 255, 0.5);
+            color: #d7c6ff;
+            padding: 2px 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        #message-history-btn:hover {
+            background: rgba(166, 72, 255, 0.4);
+        }
+
+        body.unstable-lighting {
+            filter: brightness(1.2) contrast(1.4) hue-rotate(10deg);
+        }
+
+        body.shake {
+            animation: shake 0.28s ease-in-out;
+        }
+
+        @keyframes shake {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-6px, 4px); }
+            40% { transform: translate(6px, -5px); }
+            60% { transform: translate(-4px, 5px); }
+            80% { transform: translate(4px, -3px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        #event-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: rgba(120, 20, 200, 0.12);
+            mix-blend-mode: screen;
+            opacity: 0;
+            z-index: 1900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #f9f;
+            font-size: 3rem;
+            text-shadow: 0 0 30px rgba(255,255,255,0.85);
+            transition: opacity 0.1s ease;
+        }
+
+        #event-overlay.active {
+            opacity: 1;
+        }
+
+        .cell.shard {
+            background-color: #330033;
+            color: #ff9;
+        }
+
+        .cell.distortion {
+            background-color: #001133;
+            color: #7ff;
+        }
+
+        .cell.fog {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #dfe;
+            text-shadow: 0 0 3px rgba(255,255,255,0.8);
+        }
+
+        .cell.trap {
+            background-color: #440000;
+            color: #f55;
+        }
+
+        body.in-fog {
+            filter: blur(0.06rem) saturate(0.85);
+        }
+
+        .cell.wall-message {
+            background-color: #222;
+            color: #8f8;
+            text-shadow: 0 0 2px rgba(144,255,144,0.7);
+        }
+
+        .cell.wall-message::after {
+            content: attr(data-msg);
+        }
+
+        #probability-menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 360px;
+            max-width: calc(100vw - 40px);
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #f00;
+            padding: 20px;
+            z-index: 1000;
+            display: none;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+
+        #probability-menu.visible {
+            display: block;
+        }
+
+        #mode-select-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            font-family: 'Courier New', monospace;
+            color: #0f0;
+        }
+
+        #mode-select-overlay .panel {
+            width: 360px;
+            padding: 24px;
+            border: 2px solid #0f0;
+            background: rgba(0, 0, 0, 0.98);
+        }
+
+        #mode-select-overlay h2,
+        #probability-menu h2 {
+            margin-top: 0;
+            color: #0f0;
+        }
+
+        #mode-select-overlay label,
+        #probability-menu label {
+            display: block;
+            margin: 10px 0;
+            cursor: pointer;
+        }
+
+        #mode-select-overlay select {
+            background-color: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+            padding: 4px;
+            width: 100%;
+        }
+
+        #mode-select-overlay h3 {
+            margin: 12px 0 8px 0;
+            color: #0f0;
+        }
+
+        #mode-select-overlay button,
+        #probability-menu button,
+        #easter-egg-overlay button {
+            margin-top: 12px;
+            padding: 8px 12px;
+            border: 1px solid rgba(170, 80, 255, 0.8);
+            background: linear-gradient(135deg, rgba(90, 5, 145, 0.7), rgba(40, 0, 80, 0.75));
+            color: #e2c5ff;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        #mode-select-overlay button:hover,
+        #probability-menu button:hover,
+        #easter-egg-overlay button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 0 14px rgba(191, 108, 255, 0.55);
+        }
+
+        #upgrade-section {
+            margin-top: 16px;
+            border-top: 1px solid #0f0;
+            padding-top: 12px;
+        }
+
+        #upgrade-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        #upgrade-list button {
+            width: 100%;
+            margin: 6px 0;
+            text-align: left;
+        }
+
+        #upgrade-list button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        #probability-menu h2 {
+            margin-top: 0;
+            color: #f00;
+        }
+
+        #probability-menu label {
+            display: block;
+            margin: 10px 0;
+            cursor: pointer;
+        }
+
+        #probability-menu button {
+            margin-top: 12px;
+            padding: 8px 12px;
+            border: 1px solid #f00;
+            background: transparent;
+            color: #f00;
+            cursor: pointer;
+        }
+
+        #easter-egg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.96);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2100;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+        }
+
+        #easter-egg-overlay.active {
+            display: flex;
+        }
+
+        #easter-egg-overlay .easter-panel {
+            width: 440px;
+            max-width: calc(100vw - 40px);
+            padding: 20px;
+            border: 2px solid #0f0;
+            background: rgba(0, 0, 0, 0.98);
+        }
+
+        #easter-egg-overlay .easter-panel h2 {
+            margin-top: 0;
+            color: #0f0;
+        }
+
+        #easter-egg-overlay label,
+        #easter-egg-overlay select,
+        #easter-egg-overlay input {
+            display: block;
+            width: 100%;
+            margin: 8px 0;
+            padding: 8px;
+            background: #000;
+            color: #0f0;
+            border: 1px solid #0f0;
+        }
+
+        #easter-egg-overlay button {
+            margin-top: 10px;
+            padding: 8px 12px;
+            border: 1px solid #0f0;
+            background: transparent;
+            color: #0f0;
+            cursor: pointer;
+            width: auto;
+        }
+
+        #easter-egg-overlay .easter-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        #easter-egg-overlay .easter-row.full {
+            grid-template-columns: 1fr;
+        }
+
+        #easter-egg-overlay .easter-field {
+            font-size: 0.9rem;
+            color: #7f7;
+            margin-bottom: 8px;
+        }
+        #jumpscare-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 0, 0, 0.95);
+            color: #fff;
+            font-size: 4rem;
+            font-weight: 900;
+            font-family: 'Courier New', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            text-shadow: 0 0 20px rgba(255,255,255,0.9);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s ease;
+            z-index: 2000;
+        }
+        #jumpscare-overlay.active {
+            opacity: 1;
+            animation: jumpscare-flicker 0.25s infinite;
+        }
+        @keyframes jumpscare-flicker {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+    </style>
+</head>
+<body>
+    <div id="mode-select-overlay">
+        <div class="panel" style="max-height: 85vh; overflow-y: auto; width: 420px;">
+            <h2>게임 모드 선택</h2>
+            <h3 style="margin-top: 16px; color: #0f0; font-size: 0.95rem;">게임 모드</h3>
+            <label><input type="radio" name="game-mode" value="normal" checked> 탐색 모드</label>
+            <label><input type="radio" name="game-mode" value="minesweeper"> 지뢰찾기 모드</label>
+            <label><input type="radio" name="game-mode" value="blind"> 실명 모드 (주변만 보임)</label>
+            
+            <label style="margin-top: 14px;">테마 선택
+                <select name="start-theme" style="width:100%; margin-top:6px; padding:8px; background:#000; color:#0f0; border:1px solid #0f0;">
+                    <option>어두운 숲</option>
+                    <option>버려진 도시</option>
+                    <option>무한한 사막</option>
+                    <option>괴이한 꿈</option>
+                    <option>잊혀진 무덤</option>
+                    <option>차원의 틈</option>
+                </select>
+            </label>
+
+            <button id="start-game-button" style="margin-top: 16px; width: 100%;">게임 시작</button>
+            <p style="margin-top: 12px; font-size: 12px; color: #666;">
+                • 탐색 모드: 기본 모드<br>
+                • 지뢰찾기: 벽이 안 보임<br>
+                • 실명 모드: 주변 1칸만 보임
+            </p>
+        </div>
+    </div>
+    <div id="status">위치: (0,0) | HP: 100/100 | 조각: 0/6 | 테마: 어두운 숲 | 모드: 탐색</div>
+    <div id="message-container">
+        <div id="messages"></div>
+        <button id="message-history-btn">메세지 히스토리</button>
+    </div>
+    <div id="hint"></div>
+    <div id="event-overlay"></div>
+    <div id="jumpscare-overlay">...</div>
+    <div id="maze"></div>
+    <div id="probability-menu">
+        <h2>게임 메뉴</h2>
+        <label><input type="radio" name="probability-method" value="fixed" checked> 고정 1% 출구</label>
+        <label><input type="radio" name="probability-method" value="weighted"> 중앙 가중 확률</label>
+        <label><input type="radio" name="probability-method" value="always"> 항상 출구 배치</label>
+        <div id="upgrade-section">
+            <div id="upgrade-points">업그레이드 포인트: 0</div>
+            <div id="upgrade-list">
+                <button data-upgrade="hpBoost">HP 강화 (+20 최대 HP) - 2포인트</button>
+                <button data-upgrade="wallSense">벽 감지 (지뢰찾기 모드에서 벽 감지) - 1포인트</button>
+                <button data-upgrade="wallDamageReduction">피해 완화 (벽 충돌 피해 감소) - 1포인트</button>
+                <button data-upgrade="blindVision">실명 모드 시야 확장 (시야 0.5칸 증가) - 1포인트</button>
+                <button data-upgrade="shardRadar">조각 레이더 (근처 조각 위치 감지) - 2포인트</button>
+                <!-- 탐색 모드 전용 -->
+                <button data-upgrade="speedBoostExploration">[탐색] 이동 속도 증가 (이동 속도 20% 증가) - 3포인트</button>
+                <button data-upgrade="autoMapping">[탐색] 자동 맵핑 (방문한 지역 자동 표시) - 2포인트</button>
+                <button data-upgrade="autoCollectRange">[탐색] 자동 수집 범위 (주변 2칸 내 조각 자동 수집) - 4포인트</button>
+                <button data-upgrade="exitSense">[탐색] 출구 감지 (출구 방향 표시) - 3포인트</button>
+                <button data-upgrade="healthRegen">[탐색] 체력 회복 (시간당 HP 1 회복) - 2포인트</button>
+                <button data-upgrade="miniMap">[탐색] 미니맵 (현재 청크 미니맵 표시) - 3포인트</button>
+                <button data-upgrade="teleport">[탐색] 텔레포트 (임의의 빈 공간으로 순간 이동 3회) - 5포인트</button>
+                <button data-upgrade="timeStopExploration">[탐색] 시간 정지 (왜곡 턴 5 감소) - 4포인트</button>
+                <button data-upgrade="wallVision">[탐색] 벽 투시 (벽 뒤 구조 희미하게 표시) - 3포인트</button>
+                <button data-upgrade="luckBoost">[탐색] 행운 증가 (조각 출현율 50% 증가) - 2포인트</button>
+                <!-- 실명 모드 전용 -->
+                <button data-upgrade="soundDetection">[실명] 음파 탐지 (주변 소리로 구조 파악) - 2포인트</button>
+                <button data-upgrade="memoryMap">[실명] 기억 맵 (방문한 지역 기억 표시) - 2포인트</button>
+                <button data-upgrade="directionSense">[실명] 방향 감각 (북쪽 방향 표시) - 1포인트</button>
+                <button data-upgrade="shardGlow">[실명] 조각 빛 효과 (조각에서 빛나는 효과) - 2포인트</button>
+                <button data-upgrade="safePathIndicator">[실명] 안전 경로 표시 (안전한 이동 경로 표시) - 3포인트</button>
+                <button data-upgrade="dangerSense">[실명] 위험 감지 (함정 감지 범위 확대) - 2포인트</button>
+                <button data-upgrade="autoHeal">[실명] 자동 회복 (시간당 HP 자동 회복) - 3포인트</button>
+                <button data-upgrade="visionFilter">[실명] 시야 필터 (시야 왜곡 감소) - 2포인트</button>
+                <button data-upgrade="darknessResistance">[실명] 어둠 저항 (어둠 효과 저항) - 2포인트</button>
+                <button data-upgrade="echoLocation">[실명] 반향 위치 측정 (벽과의 거리 측정) - 3포인트</button>
+                <!-- 지뢰찾기 모드 전용 -->
+                <button data-upgrade="mineSweepRange">[지뢰] 감지 범위 확대 (벽 충돌 전 경고) - 2포인트</button>
+                <button data-upgrade="mineRemoval">[지뢰] 지뢰 제거 (인접 벽 파괴 3회) - 3포인트</button>
+                <button data-upgrade="fragmentMarker">[지뢰] 조각 표시 (위치 강조) - 1포인트</button>
+                <button data-upgrade="wallBreaker">[지뢰] 벽 부수기 (3칸 파괴 HP5소비) - 3포인트</button>
+                <button data-upgrade="pathTracer">[지뢰] 경로 추적 (방문 경로 표시) - 2포인트</button>
+                <button data-upgrade="mineReveal">[지뢰] 위험 공개 (20+턴 표시) - 4포인트</button>
+                <button data-upgrade="shieldBubble">[지뢰] 보호막 (충돌 피해 50% 감소) - 2포인트</button>
+                <button data-upgrade="speedBoost">[지뢰] 가속 부스트 (20턴 지속) - 2포인트</button>
+                <button data-upgrade="evasion">[지뢰] 회피 능력 (피해 회피율) - 3포인트</button>
+                <button data-upgrade="precisionSense">[지뢰] 정확한 감지 (3칸 위험 감지) - 2포인트</button>
+                <button data-upgrade="timeFreeze">[지뢰] 시간 정지 (왜곡 턴 -3) - 3포인트</button>
+                <button data-upgrade="mapMemory">[지뢰] 지도 기억 (청크 맵 저장) - 2포인트</button>
+                <button data-upgrade="smartGuide">[지뢰] 스마트 가이드 (출구 위치 표시) - 3포인트</button>
+                <button data-upgrade="echoPulse">[지뢰] 반향 펄스 (장애물 감지) - 2포인트</button>
+            </div>
+        </div>
+        <button id="close-probability-menu">닫기</button>
+        <p style="margin-top: 12px; font-size: 12px; color: #0f0;">Ctrl+H로 메뉴 열기/닫기</p>
+    </div>
+
+    <div id="easter-egg-overlay">
+        <div class="easter-panel">
+            <h2>이스터 에그 메뉴</h2>
+            <div class="easter-row full">
+                <div class="easter-field">현재 테마: <span id="easter-theme-display"></span></div>
+                <div class="easter-field">현재 모드: <span id="easter-mode-display"></span></div>
+                <div class="easter-field">필요한 조각: <span id="easter-required-shards"></span></div>
+                <div class="easter-field">모은 조각: <span id="easter-collected-shards"></span></div>
+                <div class="easter-field">현재 업그레이드 포인트: <span id="easter-upgrade-points"></span></div>
+                <div class="easter-field">최대 HP: <span id="easter-maxhp-display"></span></div>
+                <div class="easter-field">출구 확률: <span id="easter-exit-probability-display"></span></div>
+                <div class="easter-field">미로 생성 난수(seed): <span id="easter-maze-seed-display"></span></div>
+                <div class="easter-field">알고리즘: <span id="easter-algorithm-display"></span></div>
+            </div>
+            <label>테마 선택
+                <select id="easter-theme-select"></select>
+            </label>
+            <div class="easter-row">
+                <label>알고리즘
+                    <select id="easter-algorithm-select"></select>
+                </label>
+                <label>시드
+                    <input id="easter-seed-input" type="number" min="0" step="1">
+                </label>
+            </div>
+            <div class="easter-row">
+                <label>최대 HP
+                    <input id="easter-maxhp-input" type="number" min="1" step="1">
+                </label>
+                <label>출구 확률 (%)
+                    <input id="easter-exit-probability-input" type="number" min="0" max="5" step="0.1">
+                </label>
+            </div>
+            <div class="easter-row">
+                <label>필요한 조각 수
+                    <input id="easter-required-shards-input" type="number" min="1" step="1">
+                </label>
+                <label>함정 개수
+                    <input id="easter-num-traps-input" type="number" min="0" step="1">
+                </label>
+            </div>
+            <div class="easter-row">
+                <label>출구 개수
+                    <input id="easter-num-exits-input" type="number" min="1" step="1">
+                </label>
+                <label>소지중인 업그레이드 포인트
+                    <input id="easter-current-upgrade-points-input" type="number" min="0" step="1">
+                </label>
+            </div>
+            <div class="easter-row">
+                <button id="easter-randomize-seed">시드 랜덤</button>
+            </div>
+            <button id="close-easter-menu">닫기</button>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>
